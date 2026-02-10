@@ -1,8 +1,12 @@
+from math import floor
 class Monster:
-    def __init__(self, name, life_points, attack_strength):
+    def __init__(self, name, life_points, attack_strength, type: str = None, weakness: str = None):
         self.name = name
         self.life_points = life_points
         self.attack_strength = attack_strength
+        self.type = type
+        self.weakness = weakness
+
 
 class Team:
     def __init__(self, name, monster_list: list[Monster] = []):
@@ -25,8 +29,19 @@ def battle(team1: Team, team2: Team) -> Outcome:
     while monster_list1 and monster_list2:
         monster1, monster2 = monster_list1[0], monster_list2[0]
         message_log.append(f"Team {team1.name} turn")
-        monster2.life_points -= monster1.attack_strength
-        message_log.append(f"{monster1.name} attacks {monster2.name} for {monster1.attack_strength} damage.")  # noqa: E501
+        
+        if monster1.type == monster2.weakness:
+            message_log.append(f"{monster1.name} has advantage over {monster2.name}")
+            multiplier = 2
+        elif monster2.type == monster1.weakness:
+            message_log.append(f"{monster2.name} has advantage over {monster1.name}")
+            multiplier = 0.5
+        else:
+            multiplier = 1
+        monster2.life_points -= monster1.attack_strength * multiplier
+        monster2.life_points = floor(monster2.life_points)
+
+        message_log.append(f"{monster1.name} attacks {monster2.name} for {monster1.attack_strength * multiplier} damage.")  # noqa: E501
         if monster2.life_points <= 0:
             message_log.append(f"{monster2.name} defeated")
             monster_list2.pop()
@@ -36,8 +51,17 @@ def battle(team1: Team, team2: Team) -> Outcome:
             break
 
         message_log.append(f"Team {team2.name} turn")
-        monster1.life_points -= monster2.attack_strength
-        message_log.append(f"{monster2.name} attacks {monster1.name} for {monster2.attack_strength} damage.")  # noqa: E501
+        if monster2.type == monster1.weakness:
+            message_log.append(f"{monster2.name} has advantage over {monster1.name}")
+            multiplier = 2
+        elif monster1.type == monster2.weakness:
+            message_log.append(f"{monster1.name} has advantage over {monster2.name}")
+            multiplier = 0.5
+        else:
+            multiplier = 1
+        monster1.life_points -= monster2.attack_strength * multiplier
+        monster1.life_points = floor(monster1.life_points)
+        message_log.append(f"{monster2.name} attacks {monster1.name} for {monster2.attack_strength * multiplier} damage.")  # noqa: E501
         if monster1.life_points <= 0:
             message_log.append(f"{monster1.name} defeated")
             monster_list1.pop()

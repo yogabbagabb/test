@@ -5,15 +5,19 @@ from battle import Monster, Team, battle
 
 @pytest.fixture
 def team1():
-    return Team("Team 1", [Monster("Monster 1", 20, 10)])
+    return Team("Team 1", [Monster("Monster 1", 20, 10, "fire", "water")])
 
 @pytest.fixture
 def team2():
-    return Team("Team 2", [Monster("Monster 2", 20, 10)])
+    return Team("Team 2", [Monster("Monster 2", 20, 10, "dude", "chicken")])
 
 @pytest.fixture
 def team3():
-    return Team("Team 3", [Monster("Monster 3", 5, 10)])
+    return Team("Team 3", [Monster("Monster 3", 5, 10, "person", "mickey")])
+
+@pytest.fixture
+def team4():
+    return Team("Team 4", [Monster("Monster 4", 5, 10, "water", "fire")])
 
 class TestBattle:
     def test_battle(self, team1, team2):
@@ -46,3 +50,12 @@ class TestBattle:
         assert outcome.message_log[0] == "Team Team 1 turn"
         assert outcome.message_log[1] == "Monster 1 attacks Monster 3 for 10 damage."
         assert outcome.message_log[2] == "Monster 3 defeated"
+
+    def test_battle_team1_has_advantage(self, team1, team4):
+        outcome = battle(team1, team4)
+        assert outcome.winning_team == team1
+        # assert len(outcome.message_log) == 4
+        assert outcome.message_log[0] == "Team Team 1 turn"
+        assert outcome.message_log[1] == "Monster 1 has advantage over Monster 4"
+        assert outcome.message_log[2] == "Monster 1 attacks Monster 4 for 20 damage."
+        assert outcome.message_log[3] == "Monster 4 defeated"
