@@ -1,4 +1,6 @@
 from math import floor
+
+
 class Monster:
     def __init__(self, name, life_points, attack_strength, type: str = None, weakness: str = None):
         self.name = name
@@ -12,6 +14,24 @@ class Team:
     def __init__(self, name, monster_list: list[Monster] = []):
         self.name = name
         self.monster_list = monster_list
+    def choose_monster(self, opponent_monster: Monster = None) -> Monster:
+        if not self.monster_list:
+            raise ValueError("No monsters in team")
+        max_damage = 0
+        chosen_monster_idx = 0
+        for idx, monster in enumerate(self.monster_list):
+            if monster.type == opponent_monster.weakness:
+                damage = monster.attack_strength * 2
+            elif opponent_monster.type == monster.weakness:
+                damage = monster.attack_strength * 0.5
+            else:
+                damage = monster.attack_strength
+            if damage > max_damage:
+                max_damage = damage
+                chosen_monster_idx = idx
+        self.monster_list[chosen_monster_idx], self.monster_list[0] = self.monster_list[0], self.monster_list[chosen_monster_idx]  # noqa: E501
+        return self.monster_list[0]
+    
 
 class Outcome:
     def __init__(self, winning_team, message_log: list[str] = []):
@@ -29,7 +49,7 @@ def battle(team1: Team, team2: Team) -> Outcome:
     while monster_list1 and monster_list2:
         monster1, monster2 = monster_list1[0], monster_list2[0]
         message_log.append(f"Team {team1.name} turn")
-        
+        monster1 = team1.choose_monster(monster2)
         if monster1.type == monster2.weakness:
             message_log.append(f"{monster1.name} has advantage over {monster2.name}")
             multiplier = 2
@@ -51,6 +71,7 @@ def battle(team1: Team, team2: Team) -> Outcome:
             break
 
         message_log.append(f"Team {team2.name} turn")
+        monster2 = team2.choose_monster(monster1)
         if monster2.type == monster1.weakness:
             message_log.append(f"{monster2.name} has advantage over {monster1.name}")
             multiplier = 2
