@@ -16,7 +16,7 @@ class Node:
     def resolve(self, master_dict: dict):
         if isinstance(self.node_type, str):
             if is_generic(self.node_type):
-                return Node(master_dict[self.node_type])
+                return master_dict[self.node_type]
             else:
                 return Node(self.node_type)
         else:
@@ -64,7 +64,7 @@ def get_discrepancies(dict_list):
         all_values = [d[key] for d in dict_list]
         # Check if there is more than one unique value
         # (Note: this assumes values are hashable, like strings/ints)
-        unique_vals = list(set(all_values))
+        unique_vals = list({v.to_str() if hasattr(v, 'to_str') else v for v in all_values})
         if len(unique_vals) > 1:
             discrepancies[key] = unique_vals
 
@@ -85,7 +85,7 @@ def resolve_node(ambiguous_node: Node, exact_node: Node) -> dict:
     """
     if isinstance(ambiguous_node.node_type, str):
         if is_generic(ambiguous_node.node_type):
-            return {ambiguous_node.node_type: exact_node.to_str()}
+            return {ambiguous_node.node_type: exact_node}
         else:
             if ambiguous_node.to_str() != exact_node.to_str():
                 raise ValueError("Ambiguous node does not match")
