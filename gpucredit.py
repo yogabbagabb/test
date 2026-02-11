@@ -57,25 +57,19 @@ What is the subset of uses such that the time of usage falls between at least on
 """
 
 from collections import defaultdict
+from dataclasses import dataclass, replace
 
 
+@dataclass
 class CreditLease:
-    def __init__(self, start_timestamp, end_timestamp, credit):
-        self.start_timestamp = start_timestamp
-        self.end_timestamp = end_timestamp
-        self.credit = credit
+    start_timestamp: int
+    end_timestamp: int
+    credit: int
 
-    def __repr__(self):
-        return f"({self.start_timestamp}, {self.end_timestamp}, {self.credit})"
-
-
+@dataclass
 class Usage:
-    def __init__(self, timestamp, amount):
-        self.timestamp = timestamp
-        self.amount = amount
-
-    def __repr__(self):
-        return f"(t={self.timestamp}, amount={self.amount})"
+    timestamp: int
+    amount: int
 
 
 class GPUCredit:
@@ -91,38 +85,37 @@ class GPUCredit:
         self.credit_leases.sort(key=lambda lease: lease.end_timestamp)
 
     def getBalance(self, timestamp: int) -> int | None:
-        # Get those credits that sandwich the timestamp
-        """
-        [----C=40----[------C=30--------[-------C=90----t'-----]----------]-----------]
-        """
-        relevant_credits = [
-            CreditLease(credit.start_timestamp, credit.end_timestamp, credit.credit)
-            for credit in self.credit_leases
-            if credit.start_timestamp <= timestamp <= credit.end_timestamp
-        ]
-        # Get all usages that fall in between any available timestamp
-        """
-        [----C=40----[--u_1----C=30----u_2----[----u_3---C=90----t'-----]----------]----u_4-------]
-        """
-        relevant_usages = [
-            usage
-            for usage in self.usages
-            if usage.timestamp <= timestamp
-            and any(
-                credit.start_timestamp <= usage.timestamp <= credit.end_timestamp
-                for credit in relevant_credits
-            )
-        ]
+        # Usages at or before query time
+        relevant_usages = [u for u in self.usages if u.timestamp <= timestamp]
 
-        total_usage = sum([usage.amount for usage in relevant_usages])
+        # Credits to consider: active at query time OR active at any relevant usage time
+        # (so replay correctly uses "soonest-expiring first" for each usage)
+        usage_timestamps = {u.timestamp for u in relevant_usages}
+
+        def credit_relevant(c):
+            if c.start_timestamp <= timestamp <= c.end_timestamp:
+                return True
+            return any(c.start_timestamp <= t <= c.end_timestamp for t in usage_timestamps)
+
+        relevant_credits = [ replace(c) for c in self.credit_leases
+            if credit_relevant(c)
+        ]
+        relevant_credits.sort(key=lambda c: c.end_timestamp)  # soonest-expiring first
+
         for usage in relevant_usages:
+            remaining = usage.amount
             for credit in relevant_credits:
+                if remaining <= 0:
+                    break
                 if credit.start_timestamp <= usage.timestamp <= credit.end_timestamp:
-                    amount_to_subtract = min(credit.credit, total_usage)
+                    amount_to_subtract = min(credit.credit, remaining)
                     credit.credit -= amount_to_subtract
-                    total_usage -= amount_to_subtract
+                    remaining -= amount_to_subtract
 
-        total_credit = sum([credit.credit for credit in relevant_credits])
+        total_credit = sum(
+            c.credit for c in relevant_credits
+            if c.start_timestamp <= timestamp <= c.end_timestamp
+        )
         return None if total_credit <= 0 else total_credit
 
     def useCredit(self, timestamp: int, amount: int) -> None:
