@@ -18,22 +18,14 @@ class Team:
     def choose_monster(self, opponent_monster: Monster = None) -> Monster:
         if not self.monster_list:
             raise ValueError("No monsters in team")
-        max_damage = 0
-        chosen_monster_idx = 0
-        for idx, monster in enumerate(self.monster_list):
-            if monster.type == opponent_monster.weakness:
-                damage = monster.attack_strength * 2
-            elif opponent_monster.type == monster.weakness:
-                damage = monster.attack_strength * 0.5
-            else:
-                damage = monster.attack_strength
-            if damage > max_damage:
-                max_damage = damage
-                chosen_monster_idx = idx
-        self.monster_list[chosen_monster_idx], self.monster_list[0] = (
+        monster_idx = max(
+            range(len(self.monster_list)),
+            key=lambda i: get_damage_multiplier(self.monster_list[i], opponent_monster)[0],
+        )
+        self.monster_list[0], self.monster_list[monster_idx] = (
+            self.monster_list[monster_idx],
             self.monster_list[0],
-            self.monster_list[chosen_monster_idx],
-        )  # noqa: E501
+        )
         return self.monster_list[0]
 
 
