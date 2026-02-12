@@ -66,9 +66,28 @@ class TestBattle:
 
     def test_battle_team5_has_advantage(self, team5, team1):
         outcome = battle(team5, team1)
-        assert outcome.winning_team == team5
         # assert len(outcome.message_log) == 4
+        assert outcome.winning_team == team5
         assert outcome.message_log[0] == "Team Team 5 turn"
         assert outcome.message_log[1] == "Monster 6 has advantage over Monster 1"
         assert outcome.message_log[2] == "Monster 6 attacks Monster 1 for 20 damage."
         assert outcome.message_log[3] == "Monster 1 defeated"
+
+    # --- Tests that expose bugs vs prompt ---
+
+    def test_part1_no_type_weakness_damage_not_doubled(self):
+        """Part 1: Monsters with no type/weakness must use raw attack (no 2x). None==None is True so code wrongly doubles."""
+        # Each 6 HP, 3 attack; no type/weakness. Raw 3 damage per hit. 2 hits to kill one.
+        team_a = Team("A", [Monster("A1", 6, 3)])
+        team_b = Team("B", [Monster("B1", 6, 3)])
+        outcome = battle(team_a, team_b)
+        # First attack must be 3 damage, not 6 (would kill in one hit if doubled)
+        first_attack = next(m for m in outcome.message_log if "attacks" in m and "for" in m)
+        assert "for 3 damage" in first_attack, "Part 1: damage must not be doubled when type/weakness are None"
+
+    def test_team_mutable_default_not_shared(self):
+        """Teams created with default monster_list=[] must not share the same list."""
+        t1 = Team("X")
+        t2 = Team("Y")
+        t1.monster_list.append(Monster("Only", 1, 1))
+        assert len(t2.monster_list) == 0, "Default list must not be shared between Team instances"
