@@ -43,6 +43,42 @@ class Outcome:
         self.message_log = message_log if message_log is not None else []
 
 
+def get_damage_multiplier(monster1: Monster, monster2: Monster) -> tuple[float, str | None]:
+    if (
+        monster1.type is not None
+        and monster2.weakness is not None
+        and monster1.type == monster2.weakness
+    ):
+        return (2, f"{monster1.name} has advantage over {monster2.name}")
+    elif (
+        monster2.type is not None
+        and monster1.weakness is not None
+        and monster2.type == monster1.weakness
+    ):
+        return (0.5, f"{monster2.name} has advantage over {monster1.name}")
+    else:
+        return (1, None)
+
+
+def do_turn(team1: Team, team2: Team, message_log: list[str]) -> bool:
+    monster2 = team2.monster_list[0]
+    message_log.append(f"Team {team1.name} turn")
+    monster1 = team1.choose_monster(monster2)
+    multiplier, message = get_damage_multiplier(monster1, monster2)
+    if message:
+        message_log.append(message)
+    monster2.life_points = floor(monster2.life_points - monster1.attack_strength * multiplier)
+
+    message_log.append(
+        f"{monster1.name} attacks {monster2.name} for {monster1.attack_strength * multiplier} damage."
+    )
+    if monster2.life_points <= 0:
+        message_log.append(f"{monster2.name} defeated")
+        team2.monster_list.pop()
+        return False
+    return True
+
+
 def battle(team1: Team, team2: Team) -> Outcome:
     """
     Ideate on solution
@@ -52,71 +88,11 @@ def battle(team1: Team, team2: Team) -> Outcome:
     monster_list2 = team2.monster_list
     message_log = []
     while monster_list1 and monster_list2:
-        monster1, monster2 = monster_list1[0], monster_list2[0]
-        message_log.append(f"Team {team1.name} turn")
-        monster1 = team1.choose_monster(monster2)
-        if (
-            monster1.type is not None
-            and monster2.weakness is not None
-            and monster1.type == monster2.weakness
-        ):
-            message_log.append(f"{monster1.name} has advantage over {monster2.name}")
-            multiplier = 2
-        elif (
-            monster2.type is not None
-            and monster1.weakness is not None
-            and monster2.type == monster1.weakness
-        ):
-            message_log.append(f"{monster2.name} has advantage over {monster1.name}")
-            multiplier = 0.5
-        else:
-            multiplier = 1
-        monster2.life_points -= monster1.attack_strength * multiplier
-        monster2.life_points = floor(monster2.life_points)
-
-        message_log.append(
-            f"{monster1.name} attacks {monster2.name} for {monster1.attack_strength * multiplier} damage."
-        )  # noqa: E501
-        if monster2.life_points <= 0:
-            message_log.append(f"{monster2.name} defeated")
-            monster_list2.pop()
-        if monster_list2:
-            monster2 = monster_list2[0]
-        else:
+        go_on = do_turn(team1, team2, message_log)
+        if not go_on:
+            break
+        go_on = do_turn(team2, team1, message_log)
+        if not go_on:
             break
 
-        message_log.append(f"Team {team2.name} turn")
-        monster2 = team2.choose_monster(monster1)
-        if (
-            monster2.type is not None
-            and monster1.weakness is not None
-            and monster2.type == monster1.weakness
-        ):
-            message_log.append(f"{monster2.name} has advantage over {monster1.name}")
-            multiplier = 2
-        elif (
-            monster1.type is not None
-            and monster2.weakness is not None
-            and monster1.type == monster2.weakness
-        ):
-            message_log.append(f"{monster1.name} has advantage over {monster2.name}")
-            multiplier = 0.5
-        else:
-            multiplier = 1
-        monster1.life_points -= monster2.attack_strength * multiplier
-        monster1.life_points = floor(monster1.life_points)
-        message_log.append(
-            f"{monster2.name} attacks {monster1.name} for {monster2.attack_strength * multiplier} damage."
-        )  # noqa: E501
-        if monster1.life_points <= 0:
-            message_log.append(f"{monster1.name} defeated")
-            monster_list1.pop()
-        if monster_list1:
-            monster1 = monster_list1[0]
-        else:
-            break
-
-    if monster_list1:
-        return Outcome(team1, message_log)
-    else:
-        return Outcome(team2, message_log)
+    return Outcome(team1 if monster_list1 else team2, message_log)
