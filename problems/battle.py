@@ -1,5 +1,3 @@
-from math import floor
-
 
 class Monster:
     def __init__(self, name, life_points, attack_strength, type: str = None, weakness: str = None):
