@@ -1,59 +1,48 @@
 import logging
-from io import SEEK_END, SEEK_SET
+from os import SEEK_END, SEEK_SET
 from pathlib import Path
 from struct import pack, unpack
 
-logging.basicConfig(
-    level=logging.DEBUG,
-    format="[%(asctime)s] (%(funcName)s): %(message)s",
-    datefmt="%H:%M:%S",
-    force=True,
-)
+logging.basicConfig(level=logging.DEBUG, format="%(funcName)s %(message)s")
 
 
 class KVStore:
-    def __init__(self, file_path_param):
-        file_path = Path(file_path_param)
-        if not file_path.exists():
-            raise ValueError(f"File {file_path_param} does not exist")
-        self.file = file_path.open('ab+')
 
-    def add(self, key: str, value: str) -> None:
-        encoded_key = key.encode("utf-8")
-        encoded_value = value.encode("utf-8")
-        key_size, value_size = len(encoded_key), len(encoded_value)
-        self.file.seek(0, SEEK_END)
-        self.file.write(pack("<I", key_size))
-        self.file.write(pack("<I", value_size))
-        self.file.write(encoded_key)
-        self.file.write(encoded_value)
+    def __init__(self, file_path):
+        self.file = Path(file_path)
+        if not self.file.exists():
+            raise ValueError("File does not exist")
 
-    def flush(
-        self,
-    ) -> None:
-        self.file.flush()
+    def set(self, key: str, value: str) -> None:
+        self.opened_file.seek(0, SEEK_END)
+        encoded_key, encoded_value = key.encode("utf-8"), value.encode("utf-8")
+        key_size = pack("<I", len(encoded_key))
+        value_size = pack("<I", len(encoded_value))
+        self.opened_file.write(key_size)
+        self.opened_file.write(value_size)
+        self.opened_file.write(encoded_key)
+        self.opened_file.write(encoded_value)
+        self.opened_file.flush()
 
-    def close(
-        self,
-    ) -> None:
-        if self.file:
-            self.flush()
-            self.file.close()
-            self.file = None
-
-    def get(self, key: str) -> str | None:
-        self.file.seek(0, SEEK_SET)
-        mapping = {}
+    def get(self, key: str) -> str:
+        self.opened_file.seek(0, SEEK_SET)
+        mappings = {}
         while True:
-            header = self.file.read(8)
+            header = self.opened_file.read(8)
             if len(header) < 8:
                 break
-            key_length, value_length = unpack("<I", header[:4])[0], unpack("<I", header[4:])[0]
-            the_key, the_value = self.file.read(key_length).decode("utf-8"), self.file.read(
-                value_length
-            ).decode("utf-8")
-            logging.debug(f"Key value pair: {the_key}, {the_value}")
-            mapping[the_key] = the_value
+            key_size, value_size = unpack("<I", header[0:4])[0], unpack("<I", header[4:])[0]
+            print('before error')
+            read_key, read_value = self.opened_file.read(key_size).decode(
+                "utf-8"
+            ), self.opened_file.read(value_size).decode("utf-8")
+            mappings[read_key] = read_value
+        return mappings.get(key)
 
-        self.file.seek(0, SEEK_SET)
-        return mapping.get(key)
+    def __enter__(self):
+        self.opened_file = self.file.open("wb+")
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        print(exc_type, exc_val, exc_tb)
+        self.opened_file.close()
