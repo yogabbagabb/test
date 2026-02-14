@@ -1,6 +1,7 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cmp_to_key
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -10,50 +11,44 @@ class Column:
 
 @dataclass
 class Row:
-    entries: dict[Column, str | int]
+    entries: dict[Column, Any]
 
 
 class Table:
-    def __init__(self, name: str, column_names: list[str] | None = None):
+    name: str
+    columns: list[Column]
+    rows: list[Row]
+
+    def __init__(self, name, columns, rows):
         self.name = name
-        self.column_names = column_names or []
-        self.columns = [Column(n) for n in self.column_names]
-        self.rows: list[Row] = []
+        self.columns = columns
+        self.rows = rows
 
     def add_row(self, row: Row) -> None:
         self.rows.append(row)
 
 
-"""
-A and (B or C)
+class SQLSystem():
 
-(A and B) or (A and C)
-"""
-
-
-class SQLSystem:
     def __init__(self):
-        self.tables: list[Table] = []
         self.table_map: dict[str, Table] = {}
 
-    def create_table(self, table: Table) -> None:
-        self.tables.append(table)
-        self.table_map[table.name] = table
+    def create_table(self, table_name: str, columns: list[Column]) -> None:
+        self.table_map[table_name] = Table(table_name, columns, [])
 
-    def add_row(self, table_name: str, row: Row) -> None:
-        """
-        TODO: Check to see that a row already doesn't exist
-        """
+    def add_row(self, table_name, row: Row) -> None:
         self.table_map[table_name].add_row(row)
 
-    def query(
+    def query_row(
         self,
         table_name: str,
-        where_clause: Callable[[Row], bool],
-        comparator: Callable[[Row, Row], int] | None = None,
+        where_clause: Callable[[Row], bool] = None,
+        order_by_comparator: Callable[[Row, Row], int] = None,
     ) -> list[Row]:
-        table: Table = self.table_map[table_name]
-        filtered_rows = list(filter(where_clause, table.rows))
-        if comparator is not None:
-            filtered_rows = sorted(filtered_rows, key=cmp_to_key(comparator))
-        return filtered_rows
+        rows = self.table_map[table_name].rows
+        if where_clause:
+            rows = list(filter(where_clause, rows))
+        if order_by_comparator:
+            rows = sorted(rows, key=cmp_to_key(order_by_comparator))
+        return rows
+
