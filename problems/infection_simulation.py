@@ -25,25 +25,37 @@ NEIGHBORS_8 = (
 class InfectionSimulation:
     """Holds a parsed grid and supports parsing from a string or a text file."""
 
-    def __init__(self, grid: Grid, T: int = 1):
+    def __init__(self, grid: Grid, T: int = 1, D: int = 1):
         """
         T: For a given uninfected plant, if at least T of its neighbors are infected,
         then that plant will become infected.
         """
         self.grid = grid
         self.T = T
+        self.D = D
         self.rows = len(grid.entries)
         self.cols = len(grid.entries[0]) if grid.entries else 0
 
     def get_days_until_steady_state(self) -> int:
         grid_time_0 = deepcopy(self.grid)
         entries = grid_time_0.entries
+        infection_date: dict[tuple[int, int], int] = {}
         counter = 0
+        for i in range(len(entries)):
+            for j in range(len(entries[0])):
+                if entries[i][j] == "X":
+                    infection_date[(i, j)] = counter
 
         while True:
             counter += 1
-            # Mark phase: for each uninfected cell, count X neighbors; if >= T, mark as Y
             any_new = False
+
+            for i in range(len(entries)):
+                for j in range(len(entries[0])):
+                    if (i, j) in infection_date and counter - infection_date[(i, j)] == self.D:
+                        entries[i][j] = "I"
+                        del infection_date[(i, j)]
+
             for i in range(len(entries)):
                 for j in range(len(entries[0])):
                     if entries[i][j] == ".":
@@ -65,11 +77,9 @@ class InfectionSimulation:
                 for j in range(len(entries[0])):
                     if entries[i][j] == "Y":
                         entries[i][j] = "X"
+                        infection_date[(i, j)] = counter
 
-            total_X = sum(
-                1 for inner in entries for entry in inner if entry == "X"
-            )
-            if total_X == self.rows * self.cols or not any_new:
+            if not any_new:
                 break
         return counter
 
