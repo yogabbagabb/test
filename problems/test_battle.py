@@ -7,21 +7,32 @@ from problems.battle import Monster, Team, battle
 def team1():
     return Team("Team 1", [Monster("Monster 1", 20, 10, "water", "grass")])
 
+
 @pytest.fixture
 def team2():
     return Team("Team 2", [Monster("Monster 2", 20, 10, "dude", "chicken")])
+
 
 @pytest.fixture
 def team3():
     return Team("Team 3", [Monster("Monster 3", 5, 10, "person", "mickey")])
 
+
 @pytest.fixture
 def team4():
     return Team("Team 4", [Monster("Monster 4", 5, 10, "fire", "water")])
 
+
 @pytest.fixture
 def team5():
-    return Team("Team 5", [Monster("Monster 5", 5, 10, "water", "grass"), Monster("Monster 6", 5, 10, "grass", "fire")])
+    return Team(
+        "Team 5",
+        [
+            Monster("Monster 5", 5, 10, "water", "grass"),
+            Monster("Monster 6", 5, 10, "grass", "fire"),
+        ],
+    )
+
 
 class TestBattle:
     def test_battle(self, team1, team2):
@@ -35,7 +46,6 @@ class TestBattle:
         assert outcome.message_log[4] == "Team Team 1 turn"
         assert outcome.message_log[5] == "Monster 1 attacks Monster 2 for 10 damage."
         assert outcome.message_log[6] == "Monster 2 defeated"
-
 
     def test_battle_team1_loses(self, team3, team2):
         outcome = battle(team3, team2)
@@ -83,7 +93,9 @@ class TestBattle:
         outcome = battle(team_a, team_b)
         # First attack must be 3 damage, not 6 (would kill in one hit if doubled)
         first_attack = next(m for m in outcome.message_log if "attacks" in m and "for" in m)
-        assert "for 3 damage" in first_attack, "Part 1: damage must not be doubled when type/weakness are None"
+        assert (
+            "for 3 damage" in first_attack
+        ), "Part 1: damage must not be doubled when type/weakness are None"
 
     def test_team_mutable_default_not_shared(self):
         """Teams created with default monster_list=[] must not share the same list."""
