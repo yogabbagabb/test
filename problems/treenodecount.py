@@ -1,28 +1,15 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
+@dataclass(frozen=True)
 class Message:
 
-    SUBTREE_COUNT = "SUBTREE_COUNT"
-
-    def __init__(self, count):
-        self.payload = {self.SUBTREE_COUNT: count}
-        self.id = uuid.uuid4()
+    count: int | None
+    id: int = field(default_factory=uuid.uuid4)
 
     def get_count(self):
-        return self.payload[self.SUBTREE_COUNT]
-
-    def __hash__(self):
-        return hash(f"({self.id},{self.SUBTREE_COUNT},{hash(self.payload[self.SUBTREE_COUNT])})")
-
-    def __eq__(self, other):
-        if not isinstance(other, Message):
-            return NotImplemented
-        return (
-            self.id == other.id
-            and self.payload[self.SUBTREE_COUNT] == other.payload[other.SUBTREE_COUNT]
-        )
+        return self.count
 
 
 class Node:
@@ -37,26 +24,25 @@ class Node:
     def sendMessage(self, to_node_id: str, message: Message) -> None:
         pass
 
+    def _report(self, node_id, count) -> None:
+        if self.parent_id:
+            self.sendMessage(node_id, Message(count))
+        else:
+            print(count)
+
     def receiveMessage(self, from_node_id: str, message: Message) -> None:
         if message in self.cache:
             return
-        else:
-            self.cache.add(message)
+        self.cache.add(message)
         if from_node_id is None or from_node_id == self.parent_id:
             if self.children_ids:
                 for cid in self.children_ids:
                     self.sendMessage(cid, message)
             else:
-                if self.parent_id:
-                    self.sendMessage(from_node_id, Message(1))
-                else:
-                    print(1)
+                self._report(from_node_id, 1)
         elif from_node_id in self.children_ids:
             if from_node_id not in self.children_ids_received_from:
                 self.children_ids_received_from.add(from_node_id)
                 self.total_count += message.get_count()
             if self.children_ids_received_from == self.children_ids:
-                if self.parent_id:
-                    self.sendMessage(self.parent_id, Message(self.total_count + 1))
-                else:
-                    print(self.total_count + 1)
+                self._report(self.parent_id, self.total_count + 1)
