@@ -2,6 +2,7 @@
 Tests for InfectionSimulation.get_days_until_steady_state.
 InfectionSimulation expects a Grid (grid.entries); all tests construct via Grid(entries=...).
 """
+
 import pytest
 
 from problems.infection_simulation import Grid, InfectionSimulation

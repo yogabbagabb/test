@@ -29,15 +29,15 @@ class InfectionSimulation:
             if self.grid.entries[i][j] == "X"
         }
 
-
     def get_number_of_infected_neighbors(self, entries, coordinate: tuple[int, int]) -> int:
         x, y = coordinate
         return sum(
             [
-                1 for
-                xd, yd in EIGHT_DEGREES
-                if 0 <= x + xd < self.rows and 0 <= y + yd < self.cols and
-                entries[x + xd][y + yd] == "X"
+                1
+                for xd, yd in EIGHT_DEGREES
+                if 0 <= x + xd < self.rows
+                and 0 <= y + yd < self.cols
+                and entries[x + xd][y + yd] == "X"
             ]
         )
 
@@ -54,9 +54,10 @@ class InfectionSimulation:
             counter += 1
             self.set_immune_plants(entries, counter)
             infected_plants = [
-                (i, j) for
-                i, j in product(range(self.rows), range(self.cols))
-                if entries[i][j] == "." and self.get_number_of_infected_neighbors(entries, (i, j)) >= self.T
+                (i, j)
+                for i, j in product(range(self.rows), range(self.cols))
+                if entries[i][j] == "."
+                and self.get_number_of_infected_neighbors(entries, (i, j)) >= self.T
             ]
             for i, j in infected_plants:
                 entries[i][j] = "X"

@@ -4,6 +4,7 @@ Tests for Version.get_earliest_version and related logic.
 Part 1: Given a list of versions, find the earliest version that supports the functionality.
 Part 2: Corner cases — a lower version may support the functionality while a higher version does not.
 """
+
 import pytest
 
 from problems.version_check import Version
@@ -46,42 +47,50 @@ class TestPart1EarliestVersionThatSupports:
         assert result.version_string == "1.0.0"
 
     def test_earliest_by_version_number_when_all_support(self) -> None:
-        versions, support_map = _versions_with_support([
-            ("2.0.0", True),
-            ("1.0.0", True),
-            ("1.5.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("2.0.0", True),
+                ("1.0.0", True),
+                ("1.5.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1.0.0"
 
     def test_earliest_among_supporters_only(self) -> None:
-        versions, support_map = _versions_with_support([
-            ("3.0.0", False),
-            ("1.0.0", True),
-            ("2.0.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("3.0.0", False),
+                ("1.0.0", True),
+                ("2.0.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1.0.0"
         assert support_map[result] is True
 
     def test_version_components_compared_numerically(self) -> None:
-        versions, support_map = _versions_with_support([
-            ("1.10.0", True),
-            ("1.2.0", True),
-            ("1.9.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("1.10.0", True),
+                ("1.2.0", True),
+                ("1.9.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1.2.0"
 
     def test_only_one_supports(self) -> None:
-        versions, support_map = _versions_with_support([
-            ("1.0.0", False),
-            ("2.0.0", True),
-            ("3.0.0", False),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("1.0.0", False),
+                ("2.0.0", True),
+                ("3.0.0", False),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "2.0.0"
@@ -93,10 +102,12 @@ class TestPart2CornerCases:
 
     def test_lower_supports_higher_does_not(self) -> None:
         """A lower version supports the functionality; a higher version does not. Earliest that supports is the lower one."""
-        versions, support_map = _versions_with_support([
-            ("2.0.0", False),
-            ("1.0.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("2.0.0", False),
+                ("1.0.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1.0.0"
@@ -104,11 +115,13 @@ class TestPart2CornerCases:
 
     def test_middle_version_supports_others_do_not(self) -> None:
         """Only a middle version supports; lower and higher do not."""
-        versions, support_map = _versions_with_support([
-            ("1.0.0", False),
-            ("2.0.0", True),
-            ("3.0.0", False),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("1.0.0", False),
+                ("2.0.0", True),
+                ("3.0.0", False),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "2.0.0"
@@ -116,11 +129,13 @@ class TestPart2CornerCases:
 
     def test_no_version_supports_returns_lowest_version_or_none(self) -> None:
         """If no version supports the functionality, behavior: return None or lowest version by number."""
-        versions, support_map = _versions_with_support([
-            ("3.0.0", False),
-            ("1.0.0", False),
-            ("2.0.0", False),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("3.0.0", False),
+                ("1.0.0", False),
+                ("2.0.0", False),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         # Current implementation returns smallest by comparator (lowest version when none support)
         assert result is not None
@@ -129,21 +144,25 @@ class TestPart2CornerCases:
 
     def test_multiple_supporters_earliest_by_version_wins(self) -> None:
         """Several support; earliest by version number (not list order) wins."""
-        versions, support_map = _versions_with_support([
-            ("5.0.0", True),
-            ("2.0.0", True),
-            ("3.1.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("5.0.0", True),
+                ("2.0.0", True),
+                ("3.1.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "2.0.0"
 
     def test_comparator_orders_supporters_before_non_supporters(self) -> None:
         """Comparator must put versions that support the functionality before those that do not."""
-        versions, support_map = _versions_with_support([
-            ("9.0.0", True),
-            ("1.0.0", False),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("9.0.0", True),
+                ("1.0.0", False),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "9.0.0"
@@ -151,21 +170,25 @@ class TestPart2CornerCases:
 
     def test_single_component_versions(self) -> None:
         """Versions with one component (e.g. 1, 2, 3)."""
-        versions, support_map = _versions_with_support([
-            ("3", True),
-            ("1", True),
-            ("2", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("3", True),
+                ("1", True),
+                ("2", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1"
 
     def test_same_length_components_compared_correctly(self) -> None:
         """Versions 1.0.0 and 1.0.1 compared by third component."""
-        versions, support_map = _versions_with_support([
-            ("1.0.1", True),
-            ("1.0.0", True),
-        ])
+        versions, support_map = _versions_with_support(
+            [
+                ("1.0.1", True),
+                ("1.0.0", True),
+            ]
+        )
         result = Version.get_earliest_version(versions, support_map)
         assert result is not None
         assert result.version_string == "1.0.0"
