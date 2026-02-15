@@ -1,8 +1,9 @@
 """Parse and represent a grid for infection simulation (e.g. 'X' infected, '.' empty)."""
 
-from pathlib import Path
-from dataclasses import dataclass
 from copy import deepcopy
+from dataclasses import dataclass
+from itertools import product
+from pathlib import Path
 
 
 @dataclass(frozen=False)
@@ -10,76 +11,57 @@ class Grid:
     entries: list[list[str]]
 
 
-NEIGHBORS_8 = (
-    (0, 1),
-    (1, 1),
-    (1, 0),
-    (1, -1),
-    (0, -1),
-    (-1, -1),
-    (-1, 0),
-    (-1, 1),
-)
+EIGHT_DEGREES = ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, 1), (-1, -1), (1, -1))
 
 
 class InfectionSimulation:
     """Holds a parsed grid and supports parsing from a string or a text file."""
 
-    def __init__(self, grid: Grid, T: int = 1, D: int = 1):
-        """
-        T: For a given uninfected plant, if at least T of its neighbors are infected,
-        then that plant will become infected.
-        """
+    def __init__(self, grid: Grid, T, D):
         self.grid = grid
         self.T = T
         self.D = D
         self.rows = len(grid.entries)
-        self.cols = len(grid.entries[0]) if grid.entries else 0
+        self.cols = len(grid.entries[0])
+        self.infected_date: dict[tuple[int, int], int] = {
+            (i, j): 0
+            for i, j in product(range(self.rows), range(self.cols))
+            if self.grid.entries[i][j] == "X"
+        }
 
-    def get_days_until_steady_state(self) -> int:
-        grid_time_0 = deepcopy(self.grid)
-        entries = grid_time_0.entries
-        infection_date: dict[tuple[int, int], int] = {}
+
+    def get_number_of_infected_neighbors(self, entries, coordinate: tuple[int, int]) -> int:
+        x, y = coordinate
+        return sum(
+            [
+                1 for
+                xd, yd in EIGHT_DEGREES
+                if 0 <= x + xd < self.rows and 0 <= y + yd < self.cols and
+                entries[x + xd][y + yd] == "X"
+            ]
+        )
+
+    def set_immune_plants(self, entries, current_day):
+        for i, j in product(range(self.rows), range(self.cols)):
+            if entries[i][j] == "X":
+                if current_day - self.infected_date.get((i, j), 0) >= self.D:
+                    entries[i][j] = "I"
+
+    def get_days_until_steady_state(self):
+        entries = deepcopy(self.grid.entries)
         counter = 0
-        for i in range(len(entries)):
-            for j in range(len(entries[0])):
-                if entries[i][j] == "X":
-                    infection_date[(i, j)] = counter
-
         while True:
             counter += 1
-            any_new = False
+            self.set_immune_plants(entries, counter)
+            infected_plants = [
+                (i, j) for
+                i, j in product(range(self.rows), range(self.cols))
+                if entries[i][j] == "." and self.get_number_of_infected_neighbors(entries, (i, j)) >= self.T
+            ]
+            for i, j in infected_plants:
+                entries[i][j] = "X"
 
-            for i in range(len(entries)):
-                for j in range(len(entries[0])):
-                    if (i, j) in infection_date and counter - infection_date[(i, j)] == self.D:
-                        entries[i][j] = "I"
-                        del infection_date[(i, j)]
-
-            for i in range(len(entries)):
-                for j in range(len(entries[0])):
-                    if entries[i][j] == ".":
-                        infected_neighbors = 0
-                        for dx, dy in NEIGHBORS_8:
-                            ni, nj = i + dx, j + dy
-                            if (
-                                0 <= ni < len(entries)
-                                and 0 <= nj < len(entries[0])
-                                and entries[ni][nj] == "X"
-                            ):
-                                infected_neighbors += 1
-                        if infected_neighbors >= self.T:
-                            entries[i][j] = "Y"
-                            any_new = True
-
-            # Apply phase: convert Y to X
-            for i in range(len(entries)):
-                for j in range(len(entries[0])):
-                    if entries[i][j] == "Y":
-                        entries[i][j] = "X"
-                        infection_date[(i, j)] = counter
-
-            if not any_new:
+            if len(infected_plants) == 0:
                 break
         return counter
 
