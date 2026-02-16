@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 
-max_sub_address = 255
 max_int = 2**32 - 1
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, order=True)
 class IPv4Address:
     first: int
     second: int
@@ -15,12 +14,7 @@ class IPv4Address:
 
     @classmethod
     def convert_address_to_int(cls, ipv4_address: IPv4Address) -> int:
-        first, second, third, fourth = (
-            ipv4_address.first,
-            ipv4_address.second,
-            ipv4_address.third,
-            ipv4_address.fourth,
-        )
+        first, second, third, fourth = astuple(ipv4_address)
         return first << 24 | second << 16 | third << 8 | fourth
 
     @classmethod
@@ -32,7 +26,7 @@ class IPv4Address:
         cls, address: IPv4Address, increasing: bool = True
     ) -> IPv4Address | ValueError:
         i: int = cls.convert_address_to_int(address)
-        if increasing and i == max_sub_address:
+        if increasing and i == max_int:
             raise ValueError("Invalid")
         if increasing:
             return cls.convert_int_to_address(i + 1)
@@ -40,56 +34,23 @@ class IPv4Address:
             raise ValueError("Invalid")
         return cls.convert_int_to_address(i - 1)
 
-    def __eq__(self, other):
-        if not isinstance(other, IPv4Address):
-            return NotImplemented
-        return (self.first, self.second, self.third, self.fourth) == (
-            other.first,
-            other.second,
-            other.third,
-            other.fourth,
-        )
-
-    def __lt__(self, other):
-        if not isinstance(other, IPv4Address):
-            return NotImplemented
-        return (self.first, self.second, self.third, self.fourth) < (
-            other.first,
-            other.second,
-            other.third,
-            other.fourth,
-        )
-
     @classmethod
     def parse(cls, ip_string: str) -> IPv4Address:
-        components = ip_string.split(".")
-        return IPv4Address(*[int(c) for c in components])
+        return IPv4Address(*map(int, ip_string.split(".")))
 
     @classmethod
     def stringify(cls, ipv4_address: IPv4Address) -> str:
         return ".".join(
-            [
-                str(i)
-                for i in (
-                    ipv4_address.first,
-                    ipv4_address.second,
-                    ipv4_address.third,
-                    ipv4_address.fourth,
-                )
-            ]
+            map(
+                str,
+                astuple(ipv4_address),
+            )
         )
 
     @classmethod
     def convert_int_to_str(cls, i: int) -> str:
         address = cls.convert_int_to_address(i)
         return cls.stringify(address)
-
-
-"""
-True love never weas so many people as I wa s before and I decided that once upona day I would decide what to do and you would decide what to d
-once upon a time the war of the world s decided that I was going
-fdfad and then I decided that and I was going to decide how I was gong to decide. Hi -- who are you? and what do o
-"""
 
 
 class IPv4Iterator:
@@ -108,12 +69,12 @@ class IPv4Iterator:
     def from_cidr(cls, cidr_address: str, increasing: bool = True) -> IPv4Iterator:
         address, mask = cidr_address.split("/")
         mask = int(mask)
-        upper_bitmask = (2**mask - 1) << (32 - mask)
-        lower_bitmask = 2 ** (32 - mask) - 1
+        network_bitmask = (2**mask - 1) << (32 - mask)
+        host_bitmask = 2 ** (32 - mask) - 1
         ipv4_address = IPv4Address.parse(address)
         ipv4_int = IPv4Address.convert_address_to_int(ipv4_address)
-        start_address = ipv4_int & upper_bitmask
-        end_address = (ipv4_int & upper_bitmask) | lower_bitmask
+        start_address = ipv4_int & network_bitmask
+        end_address = (ipv4_int & network_bitmask) | host_bitmask
 
         if not increasing:
             start_address, end_address = end_address, start_address
@@ -122,6 +83,11 @@ class IPv4Iterator:
             IPv4Address.convert_int_to_str(start_address),
             IPv4Address.convert_int_to_str(end_address),
             increasing,
+        )
+
+    def _past_end(self, addr: IPv4Address) -> bool:
+        return (self.increasing and addr > self.end_ip) or (
+            not self.increasing and addr < self.end_ip
         )
 
     def next(self) -> str:
@@ -136,9 +102,7 @@ class IPv4Iterator:
         except ValueError as _:
             self.current_address = None
             return IPv4Address.stringify(address_to_return)
-        if (self.increasing and next_address > self.end_ip) or (
-            not self.increasing and next_address < self.end_ip
-        ):
+        if self._past_end(next_address):
             self.current_address = None
             return IPv4Address.stringify(address_to_return)
 
