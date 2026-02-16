@@ -8,30 +8,15 @@ class CanonicalTrack:
 
     def __init__(self, track: str):
         self.track = track
-        array = track.split(" ")
-        instrument, beats = array[0], array[1:]
+        instrument, *beats = track.split()
+        total = len(beats)
+        hits = [i for i, b in enumerate(beats) if b == "1"]
 
-        total_duration = len(beats)
-        notes = []
-
-        f_idx, s_idx = 0, 1
-        while s_idx < total_duration:
-            while s_idx < total_duration and beats[f_idx] == "0":
-                f_idx += 1
-                s_idx += 1
-                notes.append(self.padding)
-            while s_idx < total_duration and beats[s_idx] == "0":
-                s_idx += 1
-
-            notes.append(self.get_note(instrument, total_duration, s_idx - f_idx))
-            for _ in range(s_idx - f_idx - 1):
-                notes.append(self.padding)
-            f_idx = s_idx
-            s_idx += 1
-
-            if f_idx == total_duration - 1:
-                notes.append(self.get_note(instrument, total_duration, 1))
-
+        notes = [self.padding] * hits[0] if hits else []
+        for i, start in enumerate(hits):
+            duration = (hits[i + 1] - start) if i + 1 < len(hits) else (total - start)
+            notes.append(self.get_note(instrument, total, duration))
+            notes += [self.padding] * (duration - 1)
         self.notes = notes
 
 
