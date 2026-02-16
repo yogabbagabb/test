@@ -137,3 +137,67 @@ class TestIPv4IteratorPart2ConstructorValidation:
         ipv4 = IPv4Iterator("10.0.0.1", "10.0.0.1", increasing=False)
         assert ipv4.next() == "10.0.0.1"
         assert ipv4.hasNext() is False
+
+
+class TestIPv4IteratorFromCidr:
+    """Part 3: from_cidr parses CIDR string, computes subnet start/end with bitwise ops, returns iterator."""
+
+    def test_from_cidr_returns_iterator(self) -> None:
+        """from_cidr returns an IPv4Iterator with hasNext and next."""
+        ipv4 = IPv4Iterator.from_cidr("192.168.1.0/24")
+        assert ipv4.hasNext() is True
+        assert ipv4.next() == "192.168.1.0"
+
+    def test_from_cidr_slash_24_subnet(self) -> None:
+        """192.168.1.0/24: start 192.168.1.0, end 192.168.1.255 (256 addresses)."""
+        ipv4 = IPv4Iterator.from_cidr("192.168.1.0/24")
+        assert ipv4.next() == "192.168.1.0"
+        assert ipv4.next() == "192.168.1.1"
+        # Exhaust by iterating; last IP should be 192.168.1.255
+        ips = ["192.168.1.0", "192.168.1.1"]
+        while ipv4.hasNext():
+            ips.append(ipv4.next())
+        assert ips[-1] == "192.168.1.255"
+        assert len(ips) == 256
+
+    def test_from_cidr_slash_32_single_host(self) -> None:
+        """x.y.z.w/32: single IP, one next() then exhausted."""
+        ipv4 = IPv4Iterator.from_cidr("192.168.1.42/32")
+        assert ipv4.hasNext() is True
+        assert ipv4.next() == "192.168.1.42"
+        assert ipv4.hasNext() is False
+        with pytest.raises(StopIteration):
+            ipv4.next()
+
+    def test_from_cidr_slash_30_four_hosts(self) -> None:
+        """/30 has 4 addresses; first and last are network and broadcast-usable."""
+        ipv4 = IPv4Iterator.from_cidr("10.0.0.0/30")
+        first = ipv4.next()
+        ips = [first]
+        while ipv4.hasNext():
+            ips.append(ipv4.next())
+        assert first == "10.0.0.0"
+        assert ips[-1] == "10.0.0.3"
+        assert len(ips) == 4
+
+    def test_from_cidr_increasing_false(self) -> None:
+        """from_cidr(..., increasing=False): first next() is subnet end, then down to start."""
+        ipv4 = IPv4Iterator.from_cidr("192.168.1.0/24", increasing=False)
+        assert ipv4.next() == "192.168.1.255"
+        assert ipv4.next() == "192.168.1.254"
+        assert ipv4.next() == "192.168.1.253"
+        # Exhaust; last should be 192.168.1.0
+        while ipv4.hasNext():
+            last = ipv4.next()
+        assert last == "192.168.1.0"
+        assert ipv4.hasNext() is False
+
+    def test_from_cidr_non_zero_base_address(self) -> None:
+        """CIDR with non-zero host bits: start/end are still subnet boundaries."""
+        # 192.168.1.100/24 -> subnet 192.168.1.0 - 192.168.1.255
+        ipv4 = IPv4Iterator.from_cidr("192.168.1.100/24")
+        assert ipv4.next() == "192.168.1.0"
+        ips = ["192.168.1.0"]
+        while ipv4.hasNext():
+            ips.append(ipv4.next())
+        assert ips[-1] == "192.168.1.255"

@@ -8,7 +8,6 @@ max_int = 2**32 - 1
 
 @dataclass(frozen=True)
 class IPv4Address:
-
     first: int
     second: int
     third: int
@@ -80,6 +79,18 @@ class IPv4Address:
             ]
         )
 
+    @classmethod
+    def convert_int_to_str(cls, i: int) -> str:
+        address = cls.convert_int_to_address(i)
+        return cls.stringify(address)
+
+
+"""
+True love never weas so many people as I wa s before and I decided that once upona day I would decide what to do and you would decide what to d
+once upon a time the war of the world s decided that I was going
+fdfad and then I decided that and I was going to decide how I was gong to decide. Hi -- who are you? and what do o
+"""
+
 
 class IPv4Iterator:
     def __init__(self, start_ip: str, end_ip: str, increasing: bool = True):
@@ -92,6 +103,26 @@ class IPv4Iterator:
     def hasNext(self) -> bool:
         """Returns True if there is another IP in the range, else False."""
         return self.current_address is not None
+
+    @classmethod
+    def from_cidr(cls, cidr_address: str, increasing: bool = True) -> IPv4Iterator:
+        address, mask = cidr_address.split("/")
+        mask = int(mask)
+        upper_bitmask = (2**mask - 1) << (32 - mask)
+        lower_bitmask = 2 ** (32 - mask) - 1
+        ipv4_address = IPv4Address.parse(address)
+        ipv4_int = IPv4Address.convert_address_to_int(ipv4_address)
+        start_address = ipv4_int & upper_bitmask
+        end_address = (ipv4_int & upper_bitmask) | lower_bitmask
+
+        if not increasing:
+            start_address, end_address = end_address, start_address
+
+        return IPv4Iterator(
+            IPv4Address.convert_int_to_str(start_address),
+            IPv4Address.convert_int_to_str(end_address),
+            increasing,
+        )
 
     def next(self) -> str:
         """Returns the next IP in the range. Raises StopIteration if no more IPs."""
