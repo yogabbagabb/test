@@ -1,5 +1,4 @@
 class CanonicalTrack:
-
     padding: str = "PAD"
 
     @classmethod
@@ -21,14 +20,9 @@ class CanonicalTrack:
 
 
 def parse_rhythm(tracks):
-    notes = []
-    for beat in zip(*[CanonicalTrack(track).notes for track in tracks], strict=True):
-        notes.append(sorted(filter(lambda note: note != CanonicalTrack.padding, beat)))
-    print(notes)
+    notes = [
+        sorted(b for b in beat if b != "PAD")
+        for beat in zip(*[CanonicalTrack(track).notes for track in tracks], strict=True)
+    ]
     return " ".join([single_note for one_beat in notes for single_note in one_beat])
 
-
-# Test
-inputs = ["a 1 0 1 1", "b 0 0 1 0"]
-print(parse_rhythm(inputs))
-# Should print: "a2 a4 b2 a4"
