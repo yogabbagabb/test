@@ -2,7 +2,7 @@
 name = "coding-practice"
 version = "0.1.0"
 description = "Python environment for practicing coding problems"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = [
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",

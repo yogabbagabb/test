@@ -1,4 +1,3 @@
-# Definition for a binary tree node.
 """
 
 # In order
@@ -21,67 +20,47 @@ class TreeNode:
         self.right = None
 
 
-from json import dumps, loads
+from collections.abc import Iterator
 
 
 class Codec:
-    @classmethod
-    def _get_traversals(cls, root: TreeNode) -> tuple[list[int], list[int]]:
-        preorder = []
-        inorder = []
-
-        def traverse(node):
-            if not node:
-                return
-
-            preorder.append(node.val)
-
-            traverse(node.left)
-
-            inorder.append(node.val)
-
-            traverse(node.right)
-
-        traverse(root)
-        return preorder, inorder
-
-    @classmethod
-    def _build_tree(cls, preorder: list[int], inorder: list[int]) -> TreeNode:
-
-        if not preorder or not inorder:
-            return None
-
-        root = TreeNode(preorder[0])
-
-        mid_idx = inorder.index(root.val)
-
-        root.left = cls._build_tree(preorder[1 : mid_idx + 1], inorder[:mid_idx])
-        root.right = cls._build_tree(preorder[mid_idx + 1 :], inorder[mid_idx + 1 :])
-
-        return root
-
     def serialize(self, root: TreeNode) -> str:
         """Encodes a tree to a single string.
 
         :type root: TreeNode
         :rtype: str
         """
-        preorder, inorder = Codec._get_traversals(root)
-        return dumps(
-            {
-                "preorder": preorder,
-                "inorder": inorder,
-            }
-        )
 
-    def deserialize(self, data: str) -> TreeNode:
+        def preorder(node: TreeNode | None, arr: list[str]) -> None:
+            if not node:
+                arr.append(None)
+            else:
+                arr.append(node.val)
+                preorder(node.left, arr)
+                preorder(node.right, arr)
+
+        arr = []
+        preorder(root, arr)
+        return ",".join(map(str, arr))
+
+    def deserialize(self, data: str) -> TreeNode | None:
         """Decodes your encoded data to tree.
 
         :type data: str
         :rtype: TreeNode
         """
-        json_dict = loads(data)
-        return Codec._build_tree(json_dict["preorder"], json_dict["inorder"])
+        arr = data.split(",")
+
+        def construct_node(arr: Iterator[str]) -> TreeNode | None:
+            val = next(arr)
+            if val is None or val == "None":
+                return None
+            n = TreeNode(int(val))
+            n.left = construct_node(arr)
+            n.right = construct_node(arr)
+            return n
+
+        return construct_node(iter(arr))
 
 
 # Your Codec object will be instantiated and called as such:
