@@ -44,6 +44,18 @@ Combine all instruments into a single chronological output string.
 
 
 
+#### **Part 3: Chord Grouping**
+
+Produce the same chronological stream as Part 2, but group instruments that start at the **same beat** into a chord notation.
+
+* **Grouping Rule:**
+  * If two or more instruments start on the same beat, replace their individual entries with `[name1,name2,...]N`.
+  * Names inside the brackets are sorted **alphabetically (A-Z)**.
+  * `N` is the notation value of the **alphabetically-first** instrument in the group.
+
+* **No simultaneous onset:** emit the note individually, same as Part 2.
+
+
 ---
 
 ### **Test Cases**
@@ -74,7 +86,8 @@ Combine all instruments into a single chronological output string.
 * Beat 3: `a4`
 
 
-* **Target Output:** `"a2 a4 b2 a4"`
+* **Part 2 Target Output:** `"a2 a4 b2 a4"`
+* **Part 3 Target Output:** `"a2 [a,b]4 a4"`  *(value from `a`, the first alphabetically)*
 
 #### **Case 2: Complex Polyphony**
 
@@ -95,9 +108,13 @@ Combine all instruments into a single chronological output string.
 
 
 
-* **Target Output:**
+* **Part 2 Target Output:**
 `"hat8 kick2 hat8 hat8 hat8 hat8 kick2 hat8 hat8 hat8"`
 *(Note: At beat 0 and beat 4, 'hat' comes before 'kick' alphabetically)*
+
+* **Part 3 Target Output:**
+`"[hat,kick]8 hat8 hat8 hat8 [hat,kick]8 hat8 hat8 hat8"`
+*(value from `hat`, the first alphabetically)*
 
 ---
 
@@ -112,7 +129,7 @@ def parse_rhythm(tracks):
 
 # Test
 inputs = ["a 1 0 1 1", "b 0 0 1 0"]
-print(parse_rhythm(inputs)) 
+print(parse_rhythm(inputs))
 # Should print: "a2 a4 b2 a4"
 
 ```
