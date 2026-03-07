@@ -1,103 +1,130 @@
 import pytest
-
-from problems.sql_query_support import Column, Row, SQLSystem, Table
-
-
-def col(row: Row, name: str):
-    """Get value for a column by name from a row."""
-    for c, v in row.entries.items():
-        if c.name == name:
-            return v
-    raise KeyError(name)
+from oa.sql_query_support_2 import Table
 
 
-class TestSQLQuerySupport2:
-    """Tests that exercise sql_query_support and expose implementation bugs."""
+@pytest.fixture
+def people():
+    t = Table(columns=["name", "age", "city"], rows=[])
+    t.add_row({"name": "Alice", "age": 30, "city": "NYC"})
+    t.add_row({"name": "Bob",   "age": 25, "city": "LA"})
+    t.add_row({"name": "Carol", "age": 30, "city": "LA"})
+    t.add_row({"name": "Dave",  "age": 40, "city": "NYC"})
+    return t
 
-    @pytest.fixture
-    def sample_table(self) -> Table:
-        columns = [Column("name"), Column("age"), Column("city")]
-        return Table("people", columns, [])
 
-    @pytest.fixture
-    def db(self, sample_table: Table):
-        db = SQLSystem()
-        db.create_table(sample_table.name, sample_table.columns)
-        return db
+# --- add_row ---
 
-    def test_create_table(self, db, sample_table: Table) -> None:
-        """create_table registers the table in table_map."""
-        assert sample_table.name in db.table_map
-        t = db.table_map[sample_table.name]
-        assert t.name == sample_table.name
-        assert len(t.columns) == 3
-        assert t.rows == []
+def test_add_row_increases_count():
+    t = Table(columns=["x"], rows=[])
+    t.add_row({"x": 1})
+    t.add_row({"x": 2})
+    assert len(t.rows) == 2
 
-    def test_add_row(self, db, sample_table: Table) -> None:
-        """add_row appends to the table and get via table_map reflects it."""
-        t = db.table_map[sample_table.name]
-        name_col, age_col, city_col = t.columns[0], t.columns[1], t.columns[2]
-        row = Row(entries={name_col: "Alice", age_col: 30, city_col: "NYC"})
-        db.add_row(sample_table.name, row)
-        assert len(t.rows) == 1
-        assert col(t.rows[0], "name") == "Alice"
-        assert col(t.rows[0], "age") == 30
-        assert col(t.rows[0], "city") == "NYC"
 
-    def test_query_row_no_filter(self, db, sample_table: Table) -> None:
-        """query_row with no where_clause returns all rows."""
-        t = db.table_map[sample_table.name]
-        name_col, age_col, city_col = t.columns[0], t.columns[1], t.columns[2]
-        db.add_row(sample_table.name, Row(entries={name_col: "Alice", age_col: 30, city_col: "NYC"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Bob", age_col: 25, city_col: "LA"}))
-        results = db.query_row(sample_table.name)
-        assert len(results) == 2
-        assert col(results[0], "name") in ("Alice", "Bob")
-        assert col(results[1], "name") in ("Alice", "Bob")
+# --- query_row (single column equality) ---
 
-    def test_query_row_with_where_clause(self, db, sample_table: Table) -> None:
-        """query_row with where_clause filters rows."""
-        t = db.table_map[sample_table.name]
-        name_col, age_col, city_col = t.columns[0], t.columns[1], t.columns[2]
-        db.add_row(sample_table.name, Row(entries={name_col: "Alice", age_col: 30, city_col: "NYC"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Bob", age_col: 25, city_col: "LA"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Carol", age_col: 30, city_col: "NYC"}))
-        results = db.query_row(
-            sample_table.name,
-            where_clause=lambda r: col(r, "city") == "NYC",
-        )
-        assert len(results) == 2
-        assert {col(r, "name") for r in results} == {"Alice", "Carol"}
+def test_query_row_single_match(people):
+    result = people.query_row("name", "Alice")
+    assert result == [{"name": "Alice", "age": 30, "city": "NYC"}]
 
-    def test_query_row_with_order_by(self, db, sample_table: Table) -> None:
-        """query_row with order_by_comparator returns rows in that order."""
-        t = db.table_map[sample_table.name]
-        name_col, age_col, city_col = t.columns[0], t.columns[1], t.columns[2]
-        db.add_row(sample_table.name, Row(entries={name_col: "Carol", age_col: 35, city_col: "Boston"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Alice", age_col: 30, city_col: "NYC"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Bob", age_col: 25, city_col: "LA"}))
+def test_query_row_multiple_matches(people):
+    result = people.query_row("age", 30)
+    assert len(result) == 2
+    assert all(r["age"] == 30 for r in result)
 
-        def by_age(a: Row, b: Row) -> int:
-            va, vb = col(a, "age"), col(b, "age")
-            return (va > vb) - (va < vb)
+def test_query_row_no_match(people):
+    assert people.query_row("name", "Zara") == []
 
-        results = db.query_row(sample_table.name, order_by_comparator=by_age)
-        assert [col(r, "name") for r in results] == ["Bob", "Alice", "Carol"]
+def test_query_row_city(people):
+    result = people.query_row("city", "LA")
+    assert len(result) == 2
+    assert all(r["city"] == "LA" for r in result)
 
-    def test_query_row_filter_and_order(self, db, sample_table: Table) -> None:
-        """query_row with both where_clause and order_by_comparator applies both."""
-        t = db.table_map[sample_table.name]
-        name_col, age_col, city_col = t.columns[0], t.columns[1], t.columns[2]
-        db.add_row(sample_table.name, Row(entries={name_col: "Alice", age_col: 30, city_col: "NYC"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Bob", age_col: 25, city_col: "LA"}))
-        db.add_row(sample_table.name, Row(entries={name_col: "Carol", age_col: 35, city_col: "NYC"}))
 
-        def by_name(a: Row, b: Row) -> int:
-            return -1 if col(a, "name") < col(b, "name") else (1 if col(a, "name") > col(b, "name") else 0)
+# --- query_row_by_predicate: multi-column AND / OR ---
 
-        results = db.query_row(
-            sample_table.name,
-            where_clause=lambda r: col(r, "city") == "NYC",
-            order_by_comparator=by_name,
-        )
-        assert [col(r, "name") for r in results] == ["Alice", "Carol"]
+def test_predicate_and(people):
+    result = people.query_row_by_predicate(
+        lambda r: r["age"] == 30 and r["city"] == "LA"
+    )
+    assert len(result) == 1
+    assert result[0]["name"] == "Carol"
+
+def test_predicate_or(people):
+    result = people.query_row_by_predicate(
+        lambda r: r["name"] == "Alice" or r["name"] == "Dave"
+    )
+    assert {r["name"] for r in result} == {"Alice", "Dave"}
+
+def test_predicate_and_no_match(people):
+    result = people.query_row_by_predicate(
+        lambda r: r["city"] == "NYC" and r["age"] == 25
+    )
+    assert result == []
+
+
+# --- query_row_by_predicate: greater / less than ---
+
+def test_predicate_greater_than(people):
+    result = people.query_row_by_predicate(lambda r: r["age"] > 30)
+    assert len(result) == 1
+    assert result[0]["name"] == "Dave"
+
+def test_predicate_less_than(people):
+    result = people.query_row_by_predicate(lambda r: r["age"] < 30)
+    assert len(result) == 1
+    assert result[0]["name"] == "Bob"
+
+def test_predicate_gte(people):
+    result = people.query_row_by_predicate(lambda r: r["age"] >= 30)
+    assert len(result) == 3
+
+def test_predicate_no_match(people):
+    assert people.query_row_by_predicate(lambda r: r["age"] > 100) == []
+
+def test_predicate_all_match(people):
+    assert len(people.query_row_by_predicate(lambda r: True)) == 4
+
+def test_predicate_combined_and_or(people):
+    # (age > 30) OR (city == "LA" AND age < 30)
+    result = people.query_row_by_predicate(
+        lambda r: r["age"] > 30 or (r["city"] == "LA" and r["age"] < 30)
+    )
+    assert {r["name"] for r in result} == {"Dave", "Bob"}
+
+
+# --- order_by ---
+
+def test_order_by_age_ascending(people):
+    result = people.order_by("age", increasing=True)
+    ages = [r["age"] for r in result]
+    assert ages == sorted(ages)
+
+def test_order_by_age_descending(people):
+    result = people.order_by("age", increasing=False)
+    ages = [r["age"] for r in result]
+    assert ages == sorted(ages, reverse=True)
+
+def test_order_by_name_ascending(people):
+    result = people.order_by("name", increasing=True)
+    names = [r["name"] for r in result]
+    assert names == sorted(names)
+
+def test_order_by_name_descending(people):
+    result = people.order_by("name", increasing=False)
+    names = [r["name"] for r in result]
+    assert names == sorted(names, reverse=True)
+
+def test_order_by_does_not_mutate(people):
+    original = [r["name"] for r in people.rows]
+    people.order_by("age")
+    assert [r["name"] for r in people.rows] == original
+
+def test_order_by_empty_table():
+    t = Table(columns=["x"], rows=[])
+    assert t.order_by("x") == []
+
+def test_order_by_default_is_ascending(people):
+    result_default = people.order_by("age")
+    result_asc = people.order_by("age", increasing=True)
+    assert result_default == result_asc
