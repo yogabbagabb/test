@@ -20,27 +20,18 @@ class Spreadsheet:
 
     def get_cell_value(self, key: str) -> int:
         """Return the evaluated value. Must be O(1) if cached."""
-        q = deque([])
-        q.append((key, None))
-        visited = set()
         value = 0
-        while q:
-            c_key, _ = q.popleft()
-            if c_key in self.cached_values:
-                value += self.cached_values[c_key]
-            else:
-                cell: Cell = self.cells[c_key]
-                if not cell.children:
-                    value += cell.value if cell.value else 0
-                else:
-                    value += cell.value if cell.value else 0
-                    for c in cell.children:
-                        if (c, c_key) not in visited:
-                            visited.add((c, c_key))
-                            q.append((c, c_key))
+        if key in self.cached_values:
+            return self.cached_values[key]
+        else:
+            cell = self.cells[key]
+            value += cell.value if cell.value else 0
+            if cell.children:
+                for c in cell.children:
+                    value += self.get_cell_value(c)
 
-        self.cached_values[key] = value
-        return value
+            self.cached_values[key] = value
+            return value
 
     def set_cell(self, key: str, cell: Cell) -> None:
         """
