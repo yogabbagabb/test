@@ -1,5 +1,5 @@
 import pytest
-from oa.biological_hazards import get_vulnerable_bacteria
+from oa.biological_hazards_2 import get_vulnerable_bacteria
 
 
 def test_example_one_pair():
