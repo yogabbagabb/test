@@ -1,4 +1,5 @@
 from collections import deque
+from operator import truediv
 
 
 class Cell:
@@ -46,42 +47,44 @@ class Spreadsheet:
         visited = set()
         path = set()
 
-        def dfs(current):
+        def dfs(c: str) -> bool:
+            path.add(c)
 
-            visited.add(current)
-            path.add(current)
+            c_cell: Cell = self.cells[c]
 
-            for child in self.cells[current].children:
+            for child in c_cell.children:
                 if child in path:
                     return True
-
-                if child not in visited:
-                    if dfs(child):
+                if child not in visited and dfs(child):
                         return True
-
-            path.remove(current)
+            
+            visited.add(c)
+            path.remove(c)
             return False
 
-        for c in self.cells:
-            if dfs(c):
-                self.cells[key] = old_cell
-                raise ValueError("")
+        if dfs(key):
+            self.cells[key] = old_cell
+            raise ValueError("")
 
         if key in self.cached_values:
             del self.cached_values[key]
+
         if old_cell:
-            q = deque([])
-            for parent in old_cell.parents:
-                q.append(parent)
-            visited = set()
+            for c in old_cell.children:
+                c_cell = self.cells[c]
+                if key in c_cell.parents:
+                    c_cell.parents.remove(key)
 
-            while q:
-                q_key = q.popleft()
-                if q_key in self.cached_values:
-                    del self.cached_values[q_key]
+        for c in cell.children:
+            c_cell = self.cells[c]
+            if key not in c_cell.parents:
+                c_cell.parents.append(key)
 
-                q_cell = self.cells[q_key]
-                for parent in q_cell.parents:
-                    if parent not in visited:
-                        visited.add(parent)
-                        q.append(parent)
+        def visit_parent(c_key) -> None:
+            if c_key in self.cached_values:
+                del self.cached_values[c_key]
+            c_cell = self.cells[c_key]
+            for p in c_cell.parents:
+                visit_parent(p)
+
+        visit_parent(key)
